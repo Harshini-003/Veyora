@@ -1,6 +1,6 @@
 # VEYORA deployment plan
 
-Public deployment requires explicit approval. Publishing source, provisioning services, enabling production SMTP, and accepting costs each require the relevant authorization and account access. Keep the existing Compose review stack local.
+Release preparation is approved. The public runtime requires a selected authorized host that meets the no-card and no-charge constraints. See the [public hosting decision](RELEASE_HOSTING.md) for available paths.
 
 ## Recommended architecture
 
@@ -36,3 +36,13 @@ Run the same commands in staging first. If an override supplies SMTP or producti
 ## Operations
 
 Monitor readiness, forecast age, failed tasks, container memory, volume usage, MySQL backups and SMTP delivery. Quiesce writes for paired database and artifact backups. Encrypt and retain the backups off-host, and validate a test restore before launch. Preserve previous image digests and use the previous application image only with a compatible schema. For incompatible migrations, restore into a separate environment and cut over after verifying the restored dataset and worker behavior. Use the [existing deployment notes](DEPLOYMENT.md) for the configuration and backup script details.
+
+
+## Restore rehearsal procedure
+
+Use a distinct Compose project and unused loopback ports so the fixture stack cannot overwrite an active database. Set unique credentials in the shell and use a known-good database dump and paired artifact archive. For a backup of an operational stack, quiesce all writes and jobs before capturing both files.
+
+1. Start MySQL alone in the isolated project. Wait for its health check, copy in the SQL dump with Compose, and import it into the fresh veyora schema with the application database user.
+2. Populate the isolated artifact volume from the paired archive with a disposable container, with network access disabled and the archive mounted read-only. Ensure the restored files are readable by the API and worker user.
+3. Start the isolated API and worker. Verify Alembic head, read a known dataset and report as its authorized owner, and reload a known model against its SHA-256 and stored metadata.
+4. Stop the isolated projects after recording results. Keep backups and temporary credentials on the operator's secure storage outside the tracked source. Repeat before production cutover and after schema or storage changes.

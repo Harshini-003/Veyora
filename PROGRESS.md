@@ -34,3 +34,11 @@ Acquire M5 competition files with account authorization and run the bounded adap
 
 - The review build passed 10 Python tests and 10 browser checks, including six axe screen/viewport combinations. Docker smoke passed after migration to 0005_ingestion.
 - The public review is still gated on the user's decision. The Kaggle source, hosted TLS and SMTP, full accessibility conformance, and restore rehearsal remain pending.
+
+
+## Release verification
+
+- Release preparation approved from 83e5c7f. The complete Docker Compose profile has been selected for a user-provided host.
+- An isolated synthetic MySQL and artifact backup was restored into separate volumes. Alembic confirmed 0005_ingestion. Login, dataset analytics, CSV export, and SHA-256-verified XGBoost reload passed. Both rehearsal projects were stopped.
+- The public GitHub destination Harshini-003/Veyora was verified as empty and configured as origin. The history was checked for common credential formats and restricted dataset, dump and runtime paths.
+- Public application setup awaits host connection details and an HTTPS hostname. Real M5 results still await Kaggle files. See docs/RELEASE_HOSTING.md.

@@ -45,6 +45,7 @@ Use `docker compose -f compose.yaml -f compose.analytics.yaml up --build --wait`
 - [Verification evidence](docs/TEST_REPORT.md)
 - [Portfolio guide](docs/PORTFOLIO.md)
 - [Final product review](docs/FINAL_PRODUCT_REVIEW.md)
+- [Public hosting decision](docs/RELEASE_HOSTING.md)
 - [Final deployment plan](docs/FINAL_DEPLOYMENT_PLAN.md)
 - [Delivery matrix](docs/DELIVERY.md)
 - [Current implementation status](PROGRESS.md)

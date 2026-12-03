@@ -42,3 +42,13 @@ docker compose -f compose.yaml -f compose.analytics.yaml up --build --wait
 - One real Edge navigation measured the landing load event at 298 ms and the heading visible by 380 ms. The sample workspace load event was 149 ms and computed KPIs were visible by 1,262 ms. These were single loopback navigation measurements.
 
 - Final image smoke passed in 29.60 s, including a 3.04 s bounded synthetic ingestion and ownership check and a deliberate API container restart. The same authenticated workspace reloaded the XGBoost artifact after restart and returned matching checksum, round count and feature count. The API returned ready afterward, and the local Compose stack was left running.
+
+
+## Release verification from 83e5c7f
+
+- Python: 10 passed, with five upstream deprecation warnings. Frontend ESLint and Next.js production build, including strict TypeScript, passed. npm audit returned zero advisories.
+- Backup rehearsal: created synthetic source records and an advanced forecast using a separate Compose project, took a MySQL dump and paired archive, and restored both into independent volumes. Verified Alembic 0005_ingestion, account authentication, expected four units in the fixture dataset, CSV output, and an exact model checksum and round-count match. Stopped both fixture projects. The local review stack was kept intact.
+- Source publication review: inspected both existing commits, covering 123 unique tracked blobs, against common credential signatures and reviewed tracked paths for restricted files and runtime artifacts. The check is heuristic. Captured screenshots were made with synthetic fixtures.
+
+- Release Playwright rerun: 9 passed and 3 intentional skips in Edge. The screenshot-only run was disabled, and the full private journey was not duplicated on mobile. All six axe checks passed.
+- The production Compose file set validated with placeholders and the existing local API returned ready after the rehearsal.

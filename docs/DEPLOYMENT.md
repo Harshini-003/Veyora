@@ -1,0 +1,11 @@
+# Deployment
+
+The minimal Compose profile runs Next.js, FastAPI and MySQL. The analytics override adds a Redis broker and a Celery forecast worker. Database and broker stay on the Compose network. The app and API are bound to loopback for local use. The API applies Alembic migrations before serving. Production should run migrations as a release step and use a shared persistent artifact location between API and worker.
+
+For Vercel, set the project root to `apps/web`, use the npm lockfile and configure `VEYORA_API_URL` to the HTTPS origin of the FastAPI service before building. Confirm the rewrite forwards Set-Cookie and download headers. Set `VEYORA_SECURE_COOKIES=1` and `VEYORA_PUBLIC_ORIGIN` to the public frontend origin. Configure `VEYORA_SMTP_HOST`, `VEYORA_SMTP_PORT`, `VEYORA_MAIL_FROM` and optional SMTP credentials for recovery. In local development, messages are written to `.local/data/dev-mail`; in Compose, they are written to `/data/dev-mail`.
+
+Provision a container API, managed MySQL, managed Redis, a Celery container and persistent artifact storage through an approved provider. Connect with `DATABASE_URL` or the Compose MySQL settings and `VEYORA_REDIS_URL`. Configure database TLS with the provider's CA and certificate validation. Provision shared storage before enabling the worker. Check health, register a test account, verify secure and same-origin cookies, then exercise an upload, job, report and logout. Public deployment requires authorization for the repository, hosting accounts and budget. Railway bills subscription and resource use. Review [Railway costs](https://docs.railway.com/pricing/plans) and [Vercel plan terms](https://vercel.com/docs/plans/hobby) before provisioning.
+
+## Backup and recovery
+
+Quiesce writes and training before running `scripts/backup.ps1` so the database dump and artifact archive agree. Store both under access control. To restore, import the SQL into a fresh test database, extract artifacts into a fresh data volume, compare dataset counts and download a report. Move production traffic only after verifying the restore. Roll back frontend and API images independently only when the current database schema is compatible. Retain a verified backup before a schema downgrade.

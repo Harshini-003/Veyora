@@ -1,0 +1,24 @@
+# VEYORA progress
+
+## Local verification completed
+
+- Implemented the Celestial Noir landing page and responsive workspace, plus sample and authenticated workflows.
+- Connected account registration, login/logout, local password recovery, workspace roles and membership audit, file preview/import, dataset quality, EDA, forecasting, RFM, inventory, revenue, seasonal patterns, recommendations, saved simulations, model registry metadata, and downloadable reports.
+- Added Next.js and FastAPI Dockerfiles, the MySQL and Redis/Celery Compose profiles, four Alembic migrations, PowerShell scripts, GitHub Actions verification and a deployment guide.
+- Verified the production Next.js build and strict TypeScript. npm audit reported zero advisories for the installed frontend lockfile.
+- Pytest returned **7 passed** in 17.95 seconds, with two third-party deprecation warnings. Playwright passed the private desktop and public desktop/mobile journeys on both the host-local profile and the Docker production build, with one intentional mobile skip per run.
+- The full Docker stack passed the scripted API smoke through the frontend proxy. MySQL reached Alembic **0004_decisions**. Celery trained and compared seven models in **10.83 seconds**. Total smoke time was **12.75 seconds**.
+- Synthetic forecast selection and held-out results are recorded in [MODEL_CARD.md](docs/MODEL_CARD.md). A separate 20,000-row UCI Online Retail II slice produced 560 purchasing customers and a winning two-cluster silhouette of 0.4619.
+- Initialized an isolated project Git repository after discovering that the original Git root was the parent profile directory. The runtime directories and downloaded dataset are ignored.
+
+## Open requirements
+
+Current forecasting is point-only. M5 benchmark ingestion still needs the Kaggle competition files. Remaining implementation includes calibrated intervals, SHAP and tuning, artifact persistence for model binaries, distributed upload processing, richer EDA and drill-down, additional report types, notification workflows, full accessibility and load audits, and a complete production operations rehearsal. The [delivery matrix](docs/DELIVERY.md) tracks each family of requirements.
+
+## External blockers
+
+Vercel project discovery returned HTTP 403 for its default scope. Production hosting requires reauthorization of the intended Vercel scope, an authorized backend/database/worker provider and budget, a GitHub destination if Git deployment is wanted, and a production SMTP provider. No cloud resources were provisioned.
+
+## Next executable tasks
+
+Acquire M5 competition files with account authorization and run the bounded adapter and chronological evaluation. Continue the open implementation items in the delivery matrix. Once the target infrastructure is authorized and ready, follow [DEPLOYMENT.md](docs/DEPLOYMENT.md) and run the live smoke tests.

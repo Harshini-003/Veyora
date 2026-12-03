@@ -1,0 +1,18 @@
+# Delivery matrix
+
+| Brief area | Implementation | Verification or gap |
+|---|---|---|
+| Discovery and architecture | PRD, design system, implementation plan, decisions and tracker | Workspace and installed tools inspected. Original reference was absent |
+| Foundation | Next.js App Router, strict TypeScript, FastAPI, SQLAlchemy, Alembic and PowerShell | Local API and frontend build exercised. Tailwind, shadcn/ui, ECharts, Plotly and the optional 3D layer are not integrated |
+| Celestial Noir | Canvas constellation, digital rain, orbit ripples, page and chart animations, responsive workspace and reduced motion | Desktop and mobile public paths exercised. Formal accessibility and performance audits pending |
+| Identity and access | Argon2id, HTTP-only sessions, CSRF, rotation, development recovery, workspaces, membership roles | API and browser workflows exercised. Production SMTP and secure-cookie deployment pending |
+| Data Studio | CSV/XLSX preview and mapping, explicit cleaning, raw retention, content/transform versions, export and deletion | Fixtures exercised. Ingestion runs in a request thread. Full schema inference and asynchronous import are pending |
+| EDA and seasons | Distribution bins, quartiles, descriptive metrics, numeric correlations, filters, weekday/month/quarter summaries | Core API and browser path exercised. Heatmaps, scatter, decomposition, richer chart filtering and hierarchy remain open |
+| Forecasting | Seven models, two expanding validation origins, held-out test, error metrics, recorded predictions and residuals | Synthetic evaluation reproduced. M5 dataset access, uncertainty intervals, tuning, feature explanations and WRMSSE pending |
+| Customers | RFM, standardization, candidate K-means, silhouette and cluster profiles | Verified on a separate 20,000-row UCI Online Retail II slice. Richer segment charts and tailored recommendations pending |
+| Inventory and revenue | Stock coverage, lead-time demand, safety stock, reorder quantity, ABC/XYZ, EOQ with required inputs, explicit currency and optional gross margin | Synthetic inputs and selected formulas verified. Historical inventory turnover, transfers and revenue growth analysis remain open |
+| Planning | Recommendation status and reasons, saved scenario comparison and CSV export | Covered by API tests. Recommendation categories and notification workflows remain open |
+| Reporting and MLOps | Demand/inventory/cleaned reports, CSV/XLSX/PDF, experiment history and registry metadata promotion/rollback | Core reports and promotion selection exercised. Multi-version rollback verification, model binary persistence, drift monitoring, complete report catalogue and MLflow remain open |
+| Administration | Workspace users, roles, workspace creation and limited audit events | API workspace membership tests. Detailed job controls and organization administration remain open |
+| Infrastructure | Dockerfiles, MySQL Compose, Redis/Celery override, Alembic, GitHub Actions, backup script | See TEST_REPORT.md for observed checks. CI and restore rehearsal remain pending |
+| Production | HTTPS proxy configuration documented and host pricing reviewed | Public provisioning requires approved accounts, backend hosting and budget. No public URLs |

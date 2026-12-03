@@ -11,6 +11,8 @@ export type Analytics = {
   eda: { correlations: Row[]; quantity_box: Row[]; statistics: Record<string, number>; histogram: Row[]; seasonality: Record<string, number>; product_units: Record<string, number> };
 };
 export type Job = { id: string; state: string; result?: {
+  xgboost_explanation?: { features: { feature: string; split_gain: number; mean_abs_shap: number; latest_shap: number }[]; rows_explained: number; note: string } | null;
+  intervals?: { nominal_level: number; calibration_blocks: number; held_out_coverage: number; mean_interval_width: number; method: string; points: { date: string; lower: number; upper: number }[] } | null;
   model?: string; predictions?: Analytics["trend"]; assumption?: string; error?: string;
   models?: { model: string; validation_mae: number; test: Record<string, number | null> | null }[];
   held_out?: Row[]; failures?: Record<string, string>; finished_at?: string;

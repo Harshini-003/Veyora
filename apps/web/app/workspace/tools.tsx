@@ -28,6 +28,7 @@ export function Tools({ section, account, updateAccount, dataset, product, quali
   const [simulationId, setSimulationId] = useState("");
   const [scenario, setScenario] = useState(baseline);
   const [simulation, setSimulation] = useState<{ baseline: Row; modified: Row; difference: Row }>();
+  const [importState, setImportState] = useState("");
   const [health, setHealth] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -79,8 +80,20 @@ export function Tools({ section, account, updateAccount, dataset, product, quali
           <button className="button" disabled={busy} onClick={() => void act(async () => {
             const query = new URLSearchParams({ extension, name: file?.name || "Upload", mapping: JSON.stringify(mapping), deduplicate: String(deduplicate) });
             if (dateFormat) query.set("date_format", dateFormat);
-            onImport(await api<Dataset>("/datasets?" + query, raw())); choose();
+            type ImportStatus = { id: string; state: string; result?: Dataset & { error?: string } };
+            let status = await api<ImportStatus>("/ingestions?" + query, raw());
+            setImportState(status.state);
+            for (let attempt = 0; attempt < 240 && ["queued", "running"].includes(status.state); attempt++) {
+              await new Promise(resolve => window.setTimeout(resolve, 750));
+              status = await api<ImportStatus>("/ingestions/" + status.id);
+              setImportState(status.state);
+            }
+            if (status.state !== "completed" || !status.result) {
+              throw new Error(status.result?.error ?? "This import is still processing. Refresh the dataset list later.");
+            }
+            onImport(status.result); choose();
           })}>Approve cleaning and import</button></>}
+        {importState && <p role="status">Import status · {importState}</p>}
         {quality && <><h2>Data quality</h2><Table data={[{ original: quality.original, processed: quality.processed, invalid: quality.invalid, duplicates: quality.duplicates, flagged_outliers: quality.flagged_outliers }]} /><h3>Original missing values</h3><Table data={metrics(quality.missing)} /></>}
         {dataset !== "demo" && <button className="button outline danger" disabled={busy} onClick={() => {
           if (!window.confirm("Delete the selected dataset and its forecast runs?")) return;
@@ -95,8 +108,18 @@ export function Tools({ section, account, updateAccount, dataset, product, quali
         <button className="button" disabled={busy || pending} onClick={() => void act(async () => setJob(await api<Job>("/forecasting", json({ dataset, product: product || null, days, advanced }))))}>Run forecast</button>
         {job && <p className={pending ? "loading" : undefined} role="status">Forecast status · {job.state}</p>}
         {job?.result?.error && <p className="error">{job.result.error}</p>}
-        {job?.result?.predictions && <><h2>{job.result.model}</h2><Chart points={job.result.predictions} label="Forecast units" /><p>{job.result.assumption}</p></>}
+        {job?.result?.predictions && <><h2>{job.result.model}</h2><Chart points={job.result.predictions} label="Forecast units" bounds={job.result.intervals?.points} /><p>{job.result.assumption}</p></>}
         {job?.result?.models && <Table data={job.result.models.map(model => ({ model: model.model, validation_mae: model.validation_mae, test_mae: model.test?.mae ?? null, test_wape_pct: model.test?.wape_pct ?? null, test_bias_units: model.test?.bias_units ?? null }))} />}
+        {job?.result?.intervals && <details open>
+          <summary>{Math.round(job.result.intervals.nominal_level * 100)}% prediction intervals</summary>
+          <p>{job.result.intervals.method} Held-out coverage {Math.round(job.result.intervals.held_out_coverage * 100)}% across {job.result.held_out?.length} days. Calibration used {job.result.intervals.calibration_blocks} forecast blocks.</p>
+          <Table data={job.result.intervals.points} />
+        </details>}
+        {job?.result?.xgboost_explanation && <section>
+          <h3>XGBoost feature contributions</h3>
+          <p>{job.result.xgboost_explanation.note}</p>
+          <Table data={job.result.xgboost_explanation.features} />
+        </section>}
         {job?.result?.held_out && <><h3>Held-out predictions and residuals</h3><Table data={job.result.held_out} /></>}
         {Object.entries(job?.result?.failures ?? {}).map(([model, reason]) => <p key={model}>{model} · {reason}</p>)}
       </>;

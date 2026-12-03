@@ -29,17 +29,45 @@ def predict(name, history, days):
                         weekly_seasonality=True, uncertainty_samples=0)
         model.fit(pd.DataFrame({"ds": dates[:len(history)], "y": history}), seed=42)
         return model.predict(pd.DataFrame({"ds": dates[-days:]})).yhat.to_numpy()
-    from xgboost import XGBRegressor
-
-    def features(prior):
-        return [prior[-1], prior[-7], prior[-14], np.mean(prior[-7:]), np.std(prior[-7:])]
-
-    model = XGBRegressor(n_estimators=60, max_depth=3, random_state=42, n_jobs=1, verbosity=0)
-    model.fit([features(history[:i]) for i in range(14, len(history))], history[14:])
+    model = train_xgboost(history)
     recursive = list(history)
     for _ in range(days):
-        recursive.append(max(0, float(model.predict([features(recursive)])[0])))
+        recursive.append(max(0, float(model.predict([lag_features(recursive)])[0])))
     return recursive[-days:]
+
+
+XGB_FEATURES = ("Lag 1", "Lag 7", "Lag 14", "7-day average", "7-day standard deviation")
+
+
+def lag_features(prior):
+    return [prior[-1], prior[-7], prior[-14], np.mean(prior[-7:]), np.std(prior[-7:])]
+
+
+def train_xgboost(history):
+    from xgboost import XGBRegressor
+
+    model = XGBRegressor(n_estimators=60, max_depth=3, random_state=42, n_jobs=1, verbosity=0)
+    model.fit([lag_features(history[:i]) for i in range(14, len(history))], history[14:])
+    return model
+
+
+def explain_xgboost(history, save_artifact):
+    from xgboost import DMatrix
+
+    model = train_xgboost(history)
+    booster = model.get_booster()
+    recent = [lag_features(history[:i]) for i in range(max(14, len(history) - 28), len(history))]
+    contributions = booster.predict(DMatrix(recent), pred_contribs=True)
+    importance = booster.get_score(importance_type="gain")
+    features = [{"feature": name, "split_gain": round(float(importance.get(f"f{i}", 0)), 4),
+                 "mean_abs_shap": round(float(np.abs(contributions[:, i]).mean()), 4),
+                 "latest_shap": round(float(contributions[-1, i]), 4)}
+                for i, name in enumerate(XGB_FEATURES)]
+    result = {"features": features, "rows_explained": len(recent),
+              "note": "TreeSHAP describes the XGBoost candidate on recent observed lag inputs. Contributions explain model output, not causality."}
+    if save_artifact:
+        result["artifact"] = save_artifact(bytes(booster.save_raw(raw_format="ubj")))
+    return result
 
 
 def metrics(actual, predicted, history):
@@ -57,7 +85,7 @@ def metrics(actual, predicted, history):
             "bias_units": round(float(error.mean()), 4)}
 
 
-def run(frame, days, advanced=False):
+def run(frame, days, advanced=False, save_artifact=None):
     observed = frame.assign(day=pd.to_datetime(frame.date), demand=frame.quantity.clip(lower=0))
     grouped = observed.groupby("day").demand.sum()
     if (grouped.index.max() - grouped.index.min()).days > 3650:
@@ -71,6 +99,9 @@ def run(frame, days, advanced=False):
         models.extend(["SARIMA", "XGBoost", "Prophet"])
     leaderboard, failures = [], {}
     cutoff = len(history) - days
+    blocks = min(10, max(0, (len(history) - 28) // days - 3))
+    blocks = blocks if blocks >= 4 else 0
+    validation_end = cutoff - blocks * days
 
     def score(name, origin):
         guess = np.maximum(0, predict(name, history[:origin], days))
@@ -81,7 +112,7 @@ def run(frame, days, advanced=False):
     for name in models:
         start = perf_counter()
         try:
-            folds = [score(name, cutoff - 2 * days), score(name, cutoff - days)]
+            folds = [score(name, validation_end - 2 * days), score(name, validation_end - days)]
         except (ValueError, RuntimeError, ImportError, np.linalg.LinAlgError) as error:
             failures[name] = str(error) if isinstance(error, ValueError) else type(error).__name__
             continue
@@ -102,9 +133,36 @@ def run(frame, days, advanced=False):
     if not np.isfinite(future).all():
         raise ValueError("Selected model could not fit the full history.")
     dates = pd.date_range(daily.index[-1] + pd.Timedelta(days=1), periods=days)
-    return {"model": selected, "horizon": days, "seed": 42, "history_days": len(daily),
+    intervals = interval_review(selected, history, days, cutoff, blocks, test_prediction, dates, future)
+    explanation = explain_xgboost(history, save_artifact) if any(item["model"] == "XGBoost" for item in leaderboard) else None
+    return {"xgboost_explanation": explanation, "intervals": intervals, "model": selected, "horizon": days, "seed": 42, "history_days": len(daily),
             "start": str(daily.index[0].date()), "end": str(daily.index[-1].date()),
             "models": leaderboard, "failures": failures, "held_out": held_out,
             "predictions": [{"date": str(date.date()), "value": round(float(value), 2)}
                             for date, value in zip(dates, future)],
-            "assumption": "Days without observations are treated as zero recorded sales. Returns are excluded from demand. No intervals are estimated."}
+            "assumption": "Days without observations are treated as zero recorded sales. Returns are excluded from demand."}
+
+
+def interval_review(model, history, days, cutoff, blocks, held_out, dates, future):
+    """Estimate horizon-wise widths from non-overlapping pre-test forecast blocks."""
+    if not blocks:
+        return None
+    residuals = []
+    for origin in range(cutoff - blocks * days, cutoff, days):
+        try:
+            predicted = np.maximum(0, predict(model, history[:origin], days))
+        except (ValueError, RuntimeError, ImportError, np.linalg.LinAlgError):
+            return None
+        if not np.isfinite(predicted).all():
+            return None
+        residuals.append(np.abs(history[origin:origin + days] - predicted))
+    level = .8
+    index = math.ceil((blocks + 1) * level) - 1
+    width = np.sort(residuals, axis=0)[index]
+    actual = history[cutoff:]
+    return {"nominal_level": level, "calibration_blocks": blocks,
+            "held_out_coverage": float(np.mean(np.abs(actual - held_out) <= width)),
+            "mean_interval_width": float(np.mean(np.minimum(held_out, width) + width)),
+            "method": "Horizon-wise rolling absolute-error quantiles. Time dependence and demand shifts can change coverage.",
+            "points": [{"date": date.date().isoformat(), "lower": float(max(0, value - span)),
+                        "upper": float(value + span)} for date, value, span in zip(dates, future, width)]}

@@ -11,7 +11,15 @@ export function Administration({ account }: { account: Account }) {
     const state = await api<{ members: Row[]; audit: Row[] }>("/admin");
     setMembers(state.members); setAudit(state.audit);
   }
-  useEffect(() => { load().catch(err => setError(err.message)); }, []);
+  useEffect(() => {
+    let active = true;
+    api<{ members: Row[]; audit: Row[] }>("/admin").then(state => {
+      if (!active) return;
+      setMembers(state.members);
+      setAudit(state.audit);
+    }).catch(err => { if (active) setError(err.message); });
+    return () => { active = false; };
+  }, []);
   return <section className="panel"><h2>Workspace membership</h2><Table data={members} />
     <form onSubmit={event => {
       event.preventDefault();

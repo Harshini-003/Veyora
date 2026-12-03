@@ -1,4 +1,5 @@
 """VEYORA versioned API."""
+from functools import lru_cache
 import hashlib
 import json
 import logging
@@ -29,7 +30,8 @@ from forecast import run as forecast
 from reporting import pdf
 from recovery import PasswordReset, create as create_reset, send as send_reset
 from workspaces import AuditEvent
-from storage import Base, Dataset, Login, Member, ROOT, Run, Session, User, Workspace, engine
+from model_artifacts import artifact_path, save_model, verify_model
+from storage import Base, Dataset, IngestionJob, Login, Member, ROOT, Run, Session, User, Workspace, engine
 
 REDIS_URL = os.getenv("VEYORA_REDIS_URL")
 SECURE = os.getenv("VEYORA_SECURE_COOKIES") == "1"
@@ -353,7 +355,7 @@ async def preview(request: Request, extension: Literal["csv", "xlsx"], session=D
     return {"columns": list(frame), "rows": frame.head(8).fillna("").to_dict("records"), "count": len(frame)}
 
 
-def import_data(raw, owner, name, extension, mapping, deduplicate, date_format):
+def import_data(raw, owner, name, extension, mapping, deduplicate, date_format, job_key=None):
     try:
         mapped = json.loads(mapping)
         if not isinstance(mapped, dict) or not all(isinstance(v, str) for v in mapped.values()):
@@ -362,20 +364,117 @@ def import_data(raw, owner, name, extension, mapping, deduplicate, date_format):
     except (ValueError, UnicodeError, BadZipFile, KeyError) as error:
         message = str(error) if type(error) is ValueError else "Unable to parse the selected file."
         raise HTTPException(422, message[:300]) from error
-    key = uuid.uuid4().hex
+    key = job_key or uuid.uuid4().hex
     original, processed = dataset_paths(key, extension)
     meta = {"version": hashlib.sha256(raw + json.dumps([mapped, deduplicate, date_format], sort_keys=True).encode()).hexdigest(),
             "quality": quality, "mapping": mapped, "date_format": date_format}
-    try:
-        original.write_bytes(raw)
-        frame.to_csv(processed, index=False)
-        with Session.begin() as db:
+    result = {"id": key, "name": name, **meta}
+    with Session.begin() as db:
+        job = db.get(IngestionJob, key, with_for_update=True) if job_key else None
+        if job and job.state == "completed":
+            return json.loads(job.payload)
+        try:
+            original.write_bytes(raw)
+            frame.to_csv(processed, index=False)
             db.add(Dataset(id=key, workspace=owner, name=name, filetype=extension, metadata_json=json.dumps(meta)))
-    except Exception:
-        original.unlink(missing_ok=True)
-        processed.unlink(missing_ok=True)
-        raise
-    return {"id": key, "name": name, **meta}
+            db.flush()
+            if job:
+                job.state = "completed"
+                job.payload = json.dumps(result)
+        except Exception:
+            original.unlink(missing_ok=True)
+            processed.unlink(missing_ok=True)
+            raise
+    return result
+
+
+def ingestion_stage(key):
+    return ROOT / f"{key}.pending-upload"
+
+
+def finish_ingestion(key, error=None):
+    with Session.begin() as db:
+        job = db.get(IngestionJob, key, with_for_update=True)
+        if job and job.state != "completed" and error:
+            job.state = "failed"
+            job.payload = json.dumps({"error": error})
+    ingestion_stage(key).unlink(missing_ok=True)
+
+
+def process_queued_ingestion(key):
+    with Session.begin() as db:
+        job = db.get(IngestionJob, key, with_for_update=True)
+        if not job or job.state in ("completed", "failed"):
+            return
+        options = json.loads(job.payload)
+        attempts = options.pop("_attempts", 0)
+        owner = job.workspace
+        if attempts >= 3:
+            job.state = "failed"
+            job.payload = json.dumps({"error": "The import exceeded its worker retry limit."})
+        else:
+            job.state = "running"
+            job.payload = json.dumps({**options, "_attempts": attempts + 1})
+    if attempts >= 3:
+        ingestion_stage(key).unlink(missing_ok=True)
+        return
+    try:
+        raw = ingestion_stage(key).read_bytes()
+        import_data(raw, owner, **options, job_key=key)
+    except HTTPException as exc:
+        finish_ingestion(key, str(exc.detail))
+    else:
+        finish_ingestion(key)
+
+
+@api.post("/ingestions", status_code=202)
+async def queue_ingestion(request: Request, extension: Literal["csv", "xlsx"], name: str = "Upload",
+                          mapping: str = "{}", deduplicate: bool = True, date_format: str | None = None,
+                          session=Depends(identity)):
+    from starlette.concurrency import run_in_threadpool
+    owner = workspace(session, write=True)
+    raw = await read_body(request)
+    if len(mapping) > 4096 or date_format and len(date_format) > 80:
+        raise HTTPException(422, "Import configuration is too long.")
+    options = {"name": name[:150], "extension": extension, "mapping": mapping,
+               "deduplicate": deduplicate, "date_format": date_format}
+    if not REDIS_URL:
+        result = await run_in_threadpool(import_data, raw, owner, **options)
+        return {"id": result["id"], "state": "completed", "result": result}
+
+    def dispatch():
+        from tasks import process_ingestion
+
+        key = uuid.uuid4().hex
+        try:
+            with Session.begin() as db:
+                db.get(Workspace, owner, with_for_update=True)
+                outstanding = db.scalar(select(func.count()).select_from(IngestionJob).where(
+                    IngestionJob.workspace == owner, IngestionJob.state.in_(["queued", "running"])))
+                if outstanding >= 2:
+                    raise HTTPException(429, "This workspace already has two pending imports.")
+                ingestion_stage(key).write_bytes(raw)
+                db.add(IngestionJob(id=key, workspace=owner, state="queued", payload=json.dumps(options)))
+            process_ingestion.delay(key)
+        except HTTPException:
+            raise
+        except Exception as exc:
+            finish_ingestion(key, "The ingestion queue is unavailable.")
+            raise HTTPException(503, "The ingestion queue is unavailable.") from exc
+        return {"id": key, "state": "queued"}
+
+    return await run_in_threadpool(dispatch)
+
+
+@api.get("/ingestions/{key}")
+def ingestion_status(key: str, session=Depends(identity)):
+    owner = workspace(session)
+    with Session() as db:
+        entry = db.get(IngestionJob, key)
+        if not entry or entry.workspace != owner:
+            raise HTTPException(404, "Import job unavailable.")
+        return {"id": key, "state": entry.state,
+                "result": json.loads(entry.payload) if entry.state in ("completed", "failed") else None}
 
 
 @api.post("/datasets", status_code=201)
@@ -403,7 +502,8 @@ def remove(key: str, session=Depends(identity)):
         entry = db.get(Dataset, key)
         if not entry or entry.workspace != owner:
             raise HTTPException(404, "Dataset unavailable.")
-        paths = dataset_paths(key, entry.filetype)
+        runs = db.scalars(select(Run.id).where(Run.workspace == owner, Run.dataset == key)).all()
+        paths = (*dataset_paths(key, entry.filetype), *(artifact_path(run_id) for run_id in runs))
         db.execute(delete(Run).where(Run.workspace == owner, Run.dataset == key))
         db.execute(delete(DecisionRecord).where(DecisionRecord.workspace == owner, DecisionRecord.dataset == key))
         db.delete(entry)
@@ -443,6 +543,7 @@ def analyze(frame, meta, product=None, store=None, start=None, end=None):
 
 
 @api.get("/demo")
+@lru_cache(maxsize=8)
 def public_demo(product: str | None = None):
     return analyze(*data("demo"), product)
 
@@ -475,19 +576,22 @@ def store_state(key, state, payload):
         if job:
             job.state = state
             job.result = json.dumps(payload)
+    return job is not None
 
 
 def work(key, frame, form, version, *, local=True):
     try:
         store_state(key, "running", {})
         started = time.perf_counter()
-        result = forecast(frame, form.days, form.advanced)
+        result = forecast(frame, form.days, form.advanced, lambda body: save_model(key, body))
         result.update(dataset_version=version, product=form.product, parameters=form.model_dump(),
                       finished_at=datetime.now(UTC).isoformat(), seconds=round(time.perf_counter() - started, 4))
-        store_state(key, "completed", result)
+        if not store_state(key, "completed", result):
+            artifact_path(key).unlink(missing_ok=True)
     except ValueError as error:
         store_state(key, "failed", {"error": str(error)})
     except Exception:
+        artifact_path(key).unlink(missing_ok=True)
         LOG.exception("Forecast job failed (%s)", key)
         store_state(key, "failed", {"error": "Forecast execution failed."})
     finally:
@@ -571,6 +675,23 @@ def history(session=Depends(identity)):
     with Session() as db:
         return [{"id": row.id, "state": row.state, "dataset": row.dataset, "result": json.loads(row.result)}
                 for row in db.scalars(select(Run).where(Run.workspace == owner).limit(25))]
+
+
+@api.get("/models/artifacts/{key}/verify")
+def verify_artifact(key: str, session=Depends(identity)):
+    owner = workspace(session)
+    with Session() as db:
+        entry = db.get(Run, key)
+        if not entry or entry.workspace != owner or entry.state != "completed":
+            raise HTTPException(404, "Forecast run unavailable.")
+        result = json.loads(entry.result)
+    metadata = (result.get("xgboost_explanation") or {}).get("artifact")
+    if not metadata:
+        raise HTTPException(404, "This run has no saved XGBoost model.")
+    try:
+        return verify_model(key, metadata)
+    except (OSError, ValueError, RuntimeError) as exc:
+        raise HTTPException(409, "Saved artifact could not be verified.") from exc
 
 
 class PromotionRequest(BaseModel):

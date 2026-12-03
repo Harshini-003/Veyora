@@ -65,3 +65,10 @@ class Run(Base):
     dataset: Mapped[str] = mapped_column(String(32))
     state: Mapped[str] = mapped_column(String(20))
     result: Mapped[str] = mapped_column(Text)
+
+class IngestionJob(Base):
+    __tablename__ = "ingestion_jobs"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    workspace: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    state: Mapped[str] = mapped_column(String(20))
+    payload: Mapped[str] = mapped_column(Text)

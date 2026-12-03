@@ -28,3 +28,23 @@ def process_forecast(key):
     from main import process_queued_forecast
 
     process_queued_forecast(key)
+
+class IngestionTask(Task):
+    def on_failure(self, exc, task_id, args, kwargs, einfo):
+        from main import finish_ingestion
+
+        if args:
+            finish_ingestion(args[0], "The import failed after worker processing.")
+
+
+@broker.task(name="veyora.ingestion", base=IngestionTask, bind=True,
+             acks_late=True, reject_on_worker_lost=True, max_retries=2)
+def process_ingestion(self, key):
+    from sqlalchemy.exc import OperationalError
+
+    from main import process_queued_ingestion
+
+    try:
+        process_queued_ingestion(key)
+    except (OSError, OperationalError) as error:
+        raise self.retry(exc=error, countdown=2 ** (self.request.retries + 1))

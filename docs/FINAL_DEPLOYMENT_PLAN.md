@@ -1,5 +1,7 @@
 # VEYORA deployment plan
 
+The public synthetic demonstration is hosted separately on GitHub Pages. This plan covers a future deployment of the full server edition. See [public hosting and maintenance](RELEASE_HOSTING.md).
+
 Release preparation is approved. The public runtime requires a selected authorized host that meets the no-card and no-charge constraints. See the [public hosting decision](RELEASE_HOSTING.md) for available paths.
 
 ## Recommended architecture

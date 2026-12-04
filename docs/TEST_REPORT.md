@@ -52,3 +52,9 @@ docker compose -f compose.yaml -f compose.analytics.yaml up --build --wait
 
 - Release Playwright rerun: 9 passed and 3 intentional skips in Edge. The screenshot-only run was disabled, and the full private journey was not duplicated on mobile. All six axe checks passed.
 - The production Compose file set validated with placeholders and the existing local API returned ready after the rehearsal.
+
+## Live public demonstration verification
+
+The Pages workflow deployed application commit 56b0bcb. A fresh Edge session tested the actual HTTPS site on desktop and mobile. Both passed the public journey and the workspace axe scan. The tests traversed the analysis pages, switched forecast horizons, rendered held-out actual and predicted demand, inspected customer clusters, changed scenario inputs, and downloaded the synthetic demand CSV. The browser tests reported no uncaught application errors or failed site responses. The original full local edition was separately restarted with its existing volumes and returned ready.
+
+[Deployment workflow](https://github.com/Harshini-003/Veyora/actions/runs/47288833459) · [Live site](https://harshini-003.github.io/Veyora/)

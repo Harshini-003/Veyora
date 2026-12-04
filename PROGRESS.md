@@ -48,3 +48,7 @@ Acquire M5 competition files with account authorization and run the bounded adap
 - Backed up the unpublished Git history to an ignored local bundle and rewrote author and committer email metadata to the authenticated account's GitHub noreply address. Existing commit trees and messages were preserved.
 - Selected the approved GitHub Pages static profile for the public synthetic demonstration. The full Docker setup remains independent.
 - Release backend suite passed 11 tests, including the production recovery response when SMTP is unavailable.
+
+- Published the sanitized history to Harshini-003/Veyora using a normal push from the audited branch. The original history backup remains local.
+- Deployed and verified the separate GitHub Pages export at https://harshini-003.github.io/Veyora/. Live desktop and mobile Playwright checks passed, including the axe scan, forecast comparison, simulator and CSV download.
+- Restarted the original local MySQL, Redis, FastAPI, Celery and Next.js containers using their existing volumes. The local frontend returned HTTP 200 and API readiness returned ready. Real M5 benchmark scores remain pending the authorized competition files.

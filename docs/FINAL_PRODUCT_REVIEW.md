@@ -143,3 +143,14 @@ The calibrated 14-day synthetic forecasting experiment selected exponential smoo
 ## Known limitations
 
 M5 benchmark results require files supplied through Kaggle; the repository does not contain those files. Only the XGBoost candidate has a native persisted binary and TreeSHAP output. Its checksum and model load were verified again after restarting the API container. Prediction intervals require sufficient calibration history and depend on the stability of forecast errors. Local accessibility and performance measurements are bounded, and public HTTPS, real SMTP, sustained load and disaster recovery remain staging checks.
+
+## Published demonstration
+
+The following images were captured from the live GitHub Pages deployment in fresh browser contexts. The earlier screenshots document the full local edition.
+
+- [Live landing](screenshots/live/landing.png)
+- [Live desktop workspace](screenshots/live/desktop-workspace.png)
+- [Live Forecast Lab](screenshots/live/forecast-lab.png)
+- [Live mobile workspace](screenshots/live/mobile-workspace.png)
+
+[Open the published application](https://harshini-003.github.io/Veyora/).

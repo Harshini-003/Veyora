@@ -7,11 +7,13 @@ VEYORA turns sales observations into demand forecasts, stock exposure, customer 
 
 ![VEYORA landing page](docs/screenshots/landing.png)
 
-[View the sample workspace screenshot](docs/screenshots/sample-workspace.png)
+[Live desktop workspace](docs/screenshots/live/desktop-workspace.png) · [Live Forecast Lab](docs/screenshots/live/forecast-lab.png) · [Live mobile workspace](docs/screenshots/live/mobile-workspace.png)
 
 ## Public demonstration
 
-The static edition shares the Celestial Noir interface and uses a reproducible synthetic snapshot for executive analysis, forecasting, RFM and inventory decisions. The browser calculates what-if scenarios and exports sample demand CSV. See the [public deployment profile](docs/RELEASE_HOSTING.md).
+[Launch the VEYORA web app](https://harshini-003.github.io/Veyora/) · [Open the sample analytics workspace](https://harshini-003.github.io/Veyora/workspace/)
+
+The static edition shares the Celestial Noir interface and uses a reproducible synthetic snapshot for executive analysis, forecasting, RFM and inventory decisions. The browser calculates what-if scenarios and exports sample demand CSV. In the saved 14-day synthetic forecast, the selected exponential-smoothing model had a held-out MAE of 2.17 units/day, and its nominal 80% band covered 13 of 14 held-out days. See the [public deployment profile](docs/RELEASE_HOSTING.md) and [forecast methodology](docs/MODEL_CARD.md).
 
 ## Run locally
 

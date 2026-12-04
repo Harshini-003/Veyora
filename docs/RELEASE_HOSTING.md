@@ -1,5 +1,7 @@
 # Public demonstration hosting
 
+[Live application](https://harshini-003.github.io/Veyora/) · [Public source repository](https://github.com/Harshini-003/Veyora)
+
 GitHub Pages is the selected no-card host for VEYORA's public portfolio demonstration. GitHub includes Pages with public GitHub Free repositories. The public profile is a Next.js static export, built from the same Celestial Noir source as the full stack. It needs no deployed API, database, or background worker. [GitHub Pages eligibility](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages) · [Next.js static export](https://nextjs.org/docs/app/guides/static-exports)
 
 The public edition provides interactive filters on precomputed synthetic analytics, two saved forecast horizons with model comparisons and uncertainty, RFM cluster summaries, inventory and revenue analysis, seasonal results, replenishment actions, a browser-calculated stock scenario, and a downloadable demand CSV. It uses synthetic Celestial Retail data only. Account, upload and live training controls belong to the full edition. Public hosting provisions no MySQL, Redis, Celery or SMTP services.

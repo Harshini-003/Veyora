@@ -52,3 +52,17 @@ Acquire M5 competition files with account authorization and run the bounded adap
 - Published the sanitized history to Harshini-003/Veyora using a normal push from the audited branch. The original history backup remains local.
 - Deployed and verified the separate GitHub Pages export at https://harshini-003.github.io/Veyora/. Live desktop and mobile Playwright checks passed, including the axe scan, forecast comparison, simulator and CSV download.
 - Restarted the original local MySQL, Redis, FastAPI, Celery and Next.js containers using their existing volumes. The local frontend returned HTTP 200 and API readiness returned ready. Real M5 benchmark scores remain pending the authorized competition files.
+
+## Windows localhost recovery
+
+- Confirmed the connection refusal on `localhost:3000`. The existing full Compose project `veyora-smoke` maps Next.js to `127.0.0.1:3015` and FastAPI to `127.0.0.1:8015`. Landing, sample workspace, private route, Swagger, API readiness and the frontend's API proxy all returned HTTP 200.
+- Added `scripts/start-docker.ps1` and documented it in README.md. It locates the existing Compose-managed containers, starts only those that are stopped, waits for readiness, checks the proxy and opens the correct URL. No environment file, container, image or persistent volume was replaced.
+- Verified all five services. Redis returned PONG, Celery reported one responding node, and MySQL-backed Alembic status was `0005_ingestion` at head. A read-only check found 8 dataset records, 11 forecast records and 4 saved UBJ files before browser verification. An existing demo model passed checksum and reload checks.
+- The full Playwright review passed in Edge with no unexpected browser errors or failed same-origin responses. Twenty-one captures, including Swagger, were saved under the ignored `.local/recovery-screenshots/` directory.
+- GitHub Pages was already published in the prior release. The Windows recovery changes remain local for review.
+
+## Public link audit
+
+- The existing public deployment returned HTTP 200 for the landing, workspace and synthetic snapshot, and the previous desktop and mobile browser checks passed again. The reported public connection failure could not be reproduced. The README's Forecast Lab and workspace screenshot labels had been presented as live links, and the GitHub repository Website field was empty. The confirmed local connection error used port 3000 instead of the Docker frontend port 3015.
+- Added public section URLs that retain the selected section on refresh and support browser history. The full local workspace retains its existing navigation and API.
+- The Pages workflow now regenerates the synthetic snapshot and gates deployment on lint, the static production build, and desktop and mobile browser tests against the exported files.

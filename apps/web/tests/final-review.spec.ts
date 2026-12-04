@@ -4,10 +4,27 @@ import { expect, test } from "@playwright/test";
 test("capture final product screens", async ({ page }) => {
   test.skip(!process.env.VEYORA_FINAL_REVIEW || test.info().project.name !== "desktop");
   test.setTimeout(150_000);
+  const screenshotDirectory = process.env.VEYORA_REVIEW_SCREENSHOTS_DIR ?? "../../docs/screenshots/final";
+  const unexpected: string[] = [];
+  page.on("pageerror", error => unexpected.push(error.message));
+  page.on("response", response => {
+    const url = new URL(response.url());
+    if (url.origin === new URL(page.url()).origin && response.status() >= 400 &&
+        !(url.pathname === "/api/v1/auth/me" && response.status() === 401)) {
+      unexpected.push(`${response.status()} ${url.pathname}`);
+    }
+  });
+  page.on("requestfailed", request => {
+    const url = new URL(request.url());
+    const failure = request.failure()?.errorText;
+    if (url.origin === new URL(page.url()).origin && failure !== "net::ERR_ABORTED") {
+      unexpected.push(`${failure} ${url.pathname}`);
+    }
+  });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   const shot = (name: string, fullPage = false) =>
-    page.screenshot({ path: "../../docs/screenshots/final/" + name + ".png", fullPage, animations: "disabled" });
+    page.screenshot({ path: screenshotDirectory + "/" + name + ".png", fullPage, animations: "disabled" });
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   const heading = (name: string) => page.getByRole("heading", { name, exact: true });
   await page.goto("/");
@@ -54,7 +71,7 @@ test("capture final product screens", async ({ page }) => {
   await expect(heading("XGBoost feature contributions")).toBeVisible();
   await expect(page.getByText("80% prediction intervals", { exact: true })).toBeVisible();
   await shot("09-demand-forecasting", true);
-  await page.getByRole("table").filter({ has: page.getByRole("columnheader", { name: "Validation mae" }) }).screenshot({ path: "../../docs/screenshots/final/10-model-comparison.png" });
+  await page.getByRole("table").filter({ has: page.getByRole("columnheader", { name: "Validation mae" }) }).screenshot({ path: screenshotDirectory + "/10-model-comparison.png" });
   await button("Experiments").click();
   await button("Load experiment history").click();
   await expect(heading("Model registry")).toBeVisible();
@@ -107,4 +124,13 @@ test("capture final product screens", async ({ page }) => {
   await expect(page.getByText("Units sold", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(394);
   await shot("20-mobile-workspace", true);
+  const api = process.env.VEYORA_REVIEW_API_URL;
+  if (api) {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    const swagger = await page.goto(api + "/docs");
+    expect(swagger?.ok()).toBe(true);
+    await expect(page.locator(".swagger-ui .info")).toBeVisible({ timeout: 20000 });
+    await shot("21-swagger");
+  }
+  expect(unexpected).toEqual([]);
 });

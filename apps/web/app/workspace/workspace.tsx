@@ -13,6 +13,7 @@ import { Administration } from "./administration";
 type Space = { id: string; name: string; role: string };
 const publicSections = ["Overview", "Exploratory Analysis", "Inventory", "Revenue", "Seasonality", "Recommendations"];
 const privateSections = ["Data Studio", "Forecast Lab", "Experiments", "Customer Intelligence", "What-if Simulator", "Reports", "Settings", "System Health"];
+const sectionSlug = (name: string) => name.toLowerCase().replaceAll(" ", "-");
 
 export function Workspace() {
   const params = useSearchParams();
@@ -117,11 +118,25 @@ export function Workspace() {
     navigation.push(...privateSections.filter(item => membership?.role !== "Business Viewer" || !["Data Studio", "Forecast Lab"].includes(item)));
     if (membership?.role === "Administrator") navigation.push("Administration");
   }
-  const visibleSection = navigation.includes(section) ? section : "Overview";
+  const visibleSection = publicDemo
+    ? navigation.find(item => sectionSlug(item) === params.get("section")) ?? "Overview"
+    : navigation.includes(section) ? section : "Overview";
+  function navigate(item: string) {
+    setError("");
+    if (!publicDemo) {
+      setSection(item);
+      return;
+    }
+    if (item === visibleSection) return;
+    const url = new URL(window.location.href);
+    if (item === "Overview") url.searchParams.delete("section");
+    else url.searchParams.set("section", sectionSlug(item));
+    window.history.pushState(null, "", url);
+  }
   const quality = data?.dataset.quality;
   return <div className={`workspace ${collapsed ? "collapsed" : ""}`} data-motion={account?.motion}>
     <aside className="sidebar"><Link className="brand" href="/">✧ <span>VEYORA</span></Link><button className="link toggle" aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}>{collapsed ? "Expand" : "Collapse"}</button>
-      <nav aria-label="Workspace navigation">{navigation.map(item => <button key={item} title={item} aria-label={item} aria-current={visibleSection === item ? "page" : undefined} onClick={() => { setError(""); setSection(item); }}><span aria-hidden="true">◇</span><span className="nav-name">{item}</span></button>)}</nav>
+      <nav aria-label="Workspace navigation">{navigation.map(item => <button key={item} title={item} aria-label={item} aria-current={visibleSection === item ? "page" : undefined} onClick={() => navigate(item)}><span aria-hidden="true">◇</span><span className="nav-name">{item}</span></button>)}</nav>
       <p className="sidebar-note">{demoMode ? "Public sample workspace" : account?.email}</p>
     </aside>
     <main id="main" className="workspace-main">

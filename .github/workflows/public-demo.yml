@@ -18,6 +18,18 @@ jobs:
           persist-credentials: false
       - uses: actions/configure-pages@v5
         id: pages
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: apps/api/requirements.txt
+      - name: Generate synthetic demonstration data
+        env:
+          OMP_NUM_THREADS: '1'
+          OPENBLAS_NUM_THREADS: '1'
+        run: |
+          python -m pip install -r apps/api/requirements.txt
+          python scripts/build_demo_snapshot.py
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -25,11 +37,28 @@ jobs:
           cache-dependency-path: apps/web/package-lock.json
       - run: npm ci
         working-directory: apps/web
+      - run: npm run lint
+        working-directory: apps/web
       - run: npm run build
         working-directory: apps/web
         env:
           NEXT_PUBLIC_VEYORA_STATIC_DEMO: '1'
           NEXT_PUBLIC_VEYORA_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+      - name: Test the Pages export in a browser
+        working-directory: apps/web
+        env:
+          PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+        run: |
+          npx playwright install --with-deps chromium
+          site="$(mktemp -d)"
+          mkdir -p "$site$PAGES_BASE_PATH"
+          cp -a out/. "$site$PAGES_BASE_PATH/"
+          python -m http.server 3090 --bind 127.0.0.1 --directory "$site" &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          export VEYORA_PUBLIC_TEST_URL="http://127.0.0.1:3090$PAGES_BASE_PATH/"
+          curl --fail --silent --retry 5 --retry-connrefused "$VEYORA_PUBLIC_TEST_URL" >/dev/null
+          npx playwright test public-demo.spec.ts --workers=1
       - uses: actions/upload-pages-artifact@v4
         with:
           path: apps/web/out

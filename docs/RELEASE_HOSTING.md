@@ -1,6 +1,6 @@
 # Public demonstration hosting
 
-[Live application](https://harshini-003.github.io/Veyora/) · [Public source repository](https://github.com/Harshini-003/Veyora)
+[Live application](https://harshini-003.github.io/Veyora/) · [Sample workspace](https://harshini-003.github.io/Veyora/workspace/) · [Forecast Lab](https://harshini-003.github.io/Veyora/workspace/?section=forecast-lab) · [Public source repository](https://github.com/Harshini-003/Veyora)
 
 GitHub Pages is the selected no-card host for VEYORA's public portfolio demonstration. GitHub includes Pages with public GitHub Free repositories. The public profile is a Next.js static export, built from the same Celestial Noir source as the full stack. It needs no deployed API, database, or background worker. [GitHub Pages eligibility](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages) · [Next.js static export](https://nextjs.org/docs/app/guides/static-exports)
 
@@ -10,7 +10,7 @@ The public edition provides interactive filters on precomputed synthetic analyti
 
 1. Run `python scripts/build_demo_snapshot.py` in the project Python environment after changing the synthetic generator or forecasting methodology. Review the resulting synthetic-only JSON before committing.
 2. Build `apps/web` with `NEXT_PUBLIC_VEYORA_STATIC_DEMO=1` and `NEXT_PUBLIC_VEYORA_BASE_PATH=/Veyora`. The default build configuration continues to use Next.js with the FastAPI rewrite.
-3. Dispatch the **Publish public sample workspace** workflow from `main`. Verify the published URL in a fresh browser and check navigation, sample data, forecast charts, scenario calculation and CSV download.
+3. Dispatch the **Publish public sample workspace** workflow from `main`. It regenerates the synthetic snapshot, lints and builds the site, and tests the exported files in a browser before uploading the Pages artifact. Verify the deployed URL in a fresh browser after the workflow succeeds.
 4. To restore a known-good static release, create a normal commit restoring the desired source and its matching sample snapshot, and dispatch the workflow again. Preserve Git history.
 
 ## Full deployment alternatives

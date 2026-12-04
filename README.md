@@ -9,6 +9,10 @@ VEYORA turns sales observations into demand forecasts, stock exposure, customer 
 
 [View the sample workspace screenshot](docs/screenshots/sample-workspace.png)
 
+## Public demonstration
+
+The static edition shares the Celestial Noir interface and uses a reproducible synthetic snapshot for executive analysis, forecasting, RFM and inventory decisions. The browser calculates what-if scenarios and exports sample demand CSV. See the [public deployment profile](docs/RELEASE_HOSTING.md).
+
 ## Run locally
 
 From PowerShell, using Python 3.12 and Node 24:

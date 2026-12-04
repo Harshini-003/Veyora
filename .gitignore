@@ -9,3 +9,4 @@ __pycache__/
 playwright-report/
 test-results/
 next-env.d.ts
+apps/web/out/

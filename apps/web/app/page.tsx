@@ -1,9 +1,10 @@
 import Link from "next/link";
+import { publicDemo } from "./edition";
 import { Constellation } from "./visuals";
 
 export default function Home() {
   return <>
-    <header className="header"><Link className="brand" href="/">✧ VEYORA</Link><nav><a href="#capabilities">Capabilities</a><a href="#methodology">Methodology</a><Link href="/workspace">Sign in</Link></nav></header>
+    <header className="header"><Link className="brand" href="/">✧ VEYORA</Link><nav><a href="#capabilities">Capabilities</a><a href="#methodology">Methodology</a>{publicDemo ? <Link href="/workspace">Sample workspace</Link> : <Link href="/workspace">Sign in</Link>}</nav></header>
     <main id="main">
       <section className="hero">
         <Constellation />
@@ -11,7 +12,7 @@ export default function Home() {
           <p className="eyebrow">Predictive supply chain intelligence</p>
           <h1>Predict the unseen.<br /><em>Master the future.</em></h1>
           <p className="intro">Transform historical sales into demand forecasts, inventory decisions and a clearer view of what comes next.</p>
-          <div className="actions"><Link className="button" href="/workspace">Explore Workspace ↗</Link><Link className="button outline" href="/workspace?demo=1">View Interactive Demo</Link></div>
+          <div className="actions">{publicDemo ? <Link className="button" href="/workspace">View Interactive Demo ↗</Link> : <><Link className="button" href="/workspace">Explore Workspace ↗</Link><Link className="button outline" href="/workspace?demo=1">View Interactive Demo</Link></>}</div>
         </div>
         <p className="edition">Celestial Noir Edition</p>
       </section>

@@ -169,3 +169,13 @@ def test_planning_decisions(client):
     key = result.json()["id"]
     assert client.get("/api/v1/simulations").json()[0]["name"] == "Plan A"
     assert b"shortage_units" in client.get(f"/api/v1/simulations/{key}/export").content
+
+def test_production_without_smtp_disables_recovery(client, monkeypatch):
+    import main
+
+    monkeypatch.setattr(main, "SECURE", True)
+    monkeypatch.delenv("VEYORA_SMTP_HOST", raising=False)
+    monkeypatch.delenv("VEYORA_MAIL_FROM", raising=False)
+    reply = client.post("/api/v1/auth/recovery", json={"email": "review@example.test"})
+    assert reply.status_code == 503
+    assert reply.json()["detail"] == "Password recovery email is unavailable."

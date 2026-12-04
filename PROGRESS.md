@@ -42,3 +42,9 @@ Acquire M5 competition files with account authorization and run the bounded adap
 - An isolated synthetic MySQL and artifact backup was restored into separate volumes. Alembic confirmed 0005_ingestion. Login, dataset analytics, CSV export, and SHA-256-verified XGBoost reload passed. Both rehearsal projects were stopped.
 - The public GitHub destination Harshini-003/Veyora was verified as empty and configured as origin. The history was checked for common credential formats and restricted dataset, dump and runtime paths.
 - Public application setup awaits host connection details and an HTTPS hostname. Real M5 results still await Kaggle files. See docs/RELEASE_HOSTING.md.
+
+## Public demonstration release
+
+- Backed up the unpublished Git history to an ignored local bundle and rewrote author and committer email metadata to the authenticated account's GitHub noreply address. Existing commit trees and messages were preserved.
+- Selected the approved GitHub Pages static profile for the public synthetic demonstration. The full Docker setup remains independent.
+- Release backend suite passed 11 tests, including the production recovery response when SMTP is unavailable.

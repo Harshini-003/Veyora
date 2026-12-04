@@ -180,6 +180,8 @@ class ResetRequest(BaseModel):
 
 @api.post("/auth/recovery", status_code=202, dependencies=[Depends(rate)])
 def request_recovery(form: RecoveryRequest):
+    if SECURE and not (os.getenv("VEYORA_SMTP_HOST") and os.getenv("VEYORA_MAIL_FROM")):
+        raise HTTPException(503, "Password recovery email is unavailable.")
     email = form.email.strip().lower()
     with Session.begin() as db:
         user = db.scalar(select(User).where(User.email == email).with_for_update())

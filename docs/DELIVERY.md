@@ -16,3 +16,5 @@
 | Administration | Workspace users, roles, workspace creation and limited audit events | API workspace membership tests. Detailed job controls and organization administration remain open |
 | Infrastructure | Dockerfiles, MySQL Compose, Redis/Celery override, Alembic, GitHub Actions, backup script | See TEST_REPORT.md for observed checks. CI remains pending. Isolated restore of a synthetic database, report and model artifact passed |
 | Production | HTTPS proxy configuration documented and host pricing reviewed | Public provisioning requires approved accounts, backend hosting and budget. No public URLs |
+
+The public Pages profile exports the same interface with synthetic EDA, saved forecasts, RFM, inventory intelligence, a browser simulator and CSV. Full private workflows remain part of Docker Compose.

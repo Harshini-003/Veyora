@@ -76,15 +76,16 @@ export function Constellation() {
 }
 
 export type Point = { date: string; value: number };
-export function Chart({ points, label, bounds }: { points: Point[]; label: string; bounds?: { date: string; lower: number; upper: number }[] }) {
+export function Chart({ points, label, bounds, comparison }: { points: Point[]; label: string; comparison?: Point[]; bounds?: { date: string; lower: number; upper: number }[] }) {
   const id = useId();
   if (!points.length) return <p>No chart data available.</p>;
-  const max = Math.max(1, ...points.map(p => p.value), ...(bounds?.map(p => p.upper) ?? []));
+  const max = Math.max(1, ...points.map(p => p.value), ...(bounds?.map(p => p.upper) ?? []), ...(comparison?.map(p => p.value) ?? []));
   const coords = points.map((row, i) => [32 + i * 756 / Math.max(1, points.length - 1), 218 - row.value * 174 / max]);
   const band = bounds?.length === coords.length ? [
     ...bounds.map((point, i) => [coords[i][0], 218 - point.upper * 174 / max]),
     ...bounds.map((point, i) => [coords[i][0], 218 - point.lower * 174 / max]).reverse(),
   ].map(pair => pair.join(",")).join(" ") : undefined;
+  const comparisonLine = comparison?.length === points.length ? comparison.map((point, index) => (index ? "L" : "M") + coords[index][0] + "," + (218 - point.value * 174 / max)).join(" ") : undefined;
   const line = coords.map(([x, y], i) => `${i ? "L" : "M"}${x},${y}`).join(" ");
   return <figure className="chart">
     <svg viewBox="0 0 820 250" role="img" aria-label={`${label}. Peak ${max}.`}>
@@ -98,6 +99,7 @@ export function Chart({ points, label, bounds }: { points: Point[]; label: strin
       <path d={`${line} L${coords.at(-1)?.[0]},218 L32,218 Z`} fill={`url(#${id})`}/>
       {band && <polygon points={band} fill="#e6c58c" fillOpacity=".22" />}
       <path className="plot" d={line} fill="none" stroke="#e6c58c" strokeWidth="2" pathLength="1"/>
+      {comparisonLine && <path d={comparisonLine} fill="none" stroke="#d8d3c5" strokeWidth="2" strokeDasharray="6 4" />}
       {coords.map(([x, y], i) => <circle key={points[i].date} cx={x} cy={y} r="4" fill="transparent"><title>{points[i].date} · {points[i].value}</title></circle>)}
     </svg>
     <figcaption>{points[0].date} · {label} · {points.at(-1)?.date}</figcaption>

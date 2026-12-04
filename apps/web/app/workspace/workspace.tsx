@@ -2,6 +2,8 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { publicDemo } from "../edition";
+import { demoSections, loadSnapshot, Showcase } from "./showcase";
 import { Chart } from "../visuals";
 import { api, format, metrics, Table, type Account, type Analytics, type Dataset } from "./api";
 import { Tools } from "./tools";
@@ -14,7 +16,7 @@ const privateSections = ["Data Studio", "Forecast Lab", "Experiments", "Customer
 
 export function Workspace() {
   const params = useSearchParams();
-  const demoMode = params.get("demo") === "1";
+  const demoMode = publicDemo || params.get("demo") === "1";
   const resetToken = params.get("reset");
   const [recovering, setRecovering] = useState(false);
   const [account, setAccount] = useState<Account>();
@@ -38,7 +40,7 @@ export function Workspace() {
 
   const membership = spaces.find(item => item.id === space);
 
-  useEffect(() => { api<Account>("/auth/me").then(setAccount).catch(() => {}).finally(() => setChecking(false)); }, []);
+  useEffect(() => { if (publicDemo) return; api<Account>("/auth/me").then(setAccount).catch(() => {}).finally(() => setChecking(false)); }, []);
   useEffect(() => {
     if (!signedIn) return;
     let active = true;
@@ -66,7 +68,8 @@ export function Workspace() {
     if (signedIn && store) query.set("store", store);
     if (signedIn && start) query.set("start", start);
     if (signedIn && end) query.set("end", end);
-    api<Analytics>(`${signedIn ? "/analytics/" + dataset : "/demo"}?${query}`).then(value => {
+    const response = publicDemo ? loadSnapshot().then(snapshot => product ? snapshot.by_product[product] : snapshot.aggregate) : api<Analytics>(`${signedIn ? "/analytics/" + dataset : "/demo"}?${query}`);
+    response.then(value => {
       if (active) { setData(value); setDataError(""); }
     }).catch(err => { if (active) { setData(undefined); setDataError(err.message); } });
     return () => { active = false; };
@@ -86,7 +89,7 @@ export function Workspace() {
     select("demo");
     setSection("Overview");
   }
-  if (resetToken || recovering) return <Recovery token={resetToken} back={() => setRecovering(false)} />;
+  if (!publicDemo && (resetToken || recovering)) return <Recovery token={resetToken} back={() => setRecovering(false)} />;
   if (checking && !demoMode) return <main id="main" className="section" aria-busy="true">Loading workspace…</main>;
   if (!signedIn && !demoMode) return <main id="main" className="auth">
     <Link className="brand" href="/">✧ VEYORA</Link>
@@ -109,7 +112,7 @@ export function Workspace() {
     </form>
   </main>;
 
-  const navigation = [...publicSections];
+  const navigation = publicDemo ? [...publicSections, ...demoSections] : [...publicSections];
   if (signedIn) {
     navigation.push(...privateSections.filter(item => membership?.role !== "Business Viewer" || !["Data Studio", "Forecast Lab"].includes(item)));
     if (membership?.role === "Administrator") navigation.push("Administration");
@@ -123,7 +126,7 @@ export function Workspace() {
     </aside>
     <main id="main" className="workspace-main">
       <header className="workspace-head"><div><p className="eyebrow">{!signedIn || dataset === "demo" ? "Synthetic sample data" : "Private workspace"}</p><h1>{visibleSection === "Overview" ? "Executive Overview" : visibleSection}</h1></div>
-        {demoMode ? <Link className="button outline" href="/workspace">My workspace ↗</Link> : <button className="button outline" disabled={busy} onClick={() => void act(async () => {
+        {publicDemo ? null : demoMode ? <Link className="button outline" href="/workspace">My workspace ↗</Link> : <button className="button outline" disabled={busy} onClick={() => void act(async () => {
           await api("/auth/logout", { method: "POST", headers: { "X-CSRF-Token": account?.csrf ?? "" } });
           document.cookie = "veyora_workspace=; Max-Age=0; Path=/; SameSite=Lax"; setAccount(undefined); setRegistering(false); setSpaces([]); setSpace(""); setDatasets([]); select("demo"); setSection("Overview");
         })}>Sign out</button>}
@@ -131,7 +134,7 @@ export function Workspace() {
       <div className="filters">
         {signedIn && <label>Workspace<select value={space} onChange={event => switchSpace(event.target.value)}>{spaces.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
         {signedIn && <label>Dataset<select value={dataset} onChange={e => select(e.target.value)}><option value="demo">Celestial Retail · synthetic</option>{datasets.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
-        <label>Product<select value={product} onChange={e => setProduct(e.target.value)}><option value="">All products</option>{data?.products.map(item => <option key={item}>{item}</option>)}{product && !data?.products.includes(product) && <option>{product}</option>}</select></label>
+        {(!publicDemo || !demoSections.includes(visibleSection)) && <label>Product<select value={product} onChange={e => setProduct(e.target.value)}><option value="">All products</option>{data?.products.map(item => <option key={item}>{item}</option>)}{product && !data?.products.includes(product) && <option>{product}</option>}</select></label>}
         {signedIn && <><label>Store<select value={store} onChange={e => setStore(e.target.value)}><option value="">All stores</option>{data?.stores.map(item => <option key={item}>{item}</option>)}{store && !data?.stores.includes(store) && <option>{store}</option>}</select></label>
           <label>From<input type="date" value={start} onChange={e => setStart(e.target.value)} /></label><label>Through<input type="date" value={end} onChange={e => setEnd(e.target.value)} /></label></>}
       </div>
@@ -146,6 +149,7 @@ export function Workspace() {
       {visibleSection === "Revenue" && data && <section className="panel"><h2>Net sales by currency</h2>{data.overview.net_sales ? <Table data={metrics(data.overview.net_sales)} /> : <p>Map price and currency to calculate net sales.</p>}<p>Returned units · {format(data.overview.returned_units)}</p><h3>Revenue breakdown</h3><Table data={data.revenue} /></section>}
       {visibleSection === "Seasonality" && data && <section className="panel"><h2>Mean recorded daily demand by weekday</h2><Table data={metrics(data.eda.seasonality)} /><h3>Monthly demand</h3><Table data={data.calendar.monthly} /><h3>Quarterly demand</h3><Table data={data.calendar.quarterly} /><h3>Observed extremes</h3><Table data={[{ period: "Peak", ...data.calendar.peak }, { period: "Low", ...data.calendar.low }]} /></section>}
       {visibleSection === "Recommendations" && !signedIn && data && <section className="panel"><h2>Replenishment actions</h2><Table data={data.recommendations} /></section>}
+      {publicDemo && demoSections.includes(visibleSection) && <Showcase section={visibleSection} />}
       {signedIn && account && visibleSection === "Administration" && <Administration key={space} account={account} />}
       {signedIn && account && visibleSection === "Settings" && <form className="panel" onSubmit={event => {
         event.preventDefault();

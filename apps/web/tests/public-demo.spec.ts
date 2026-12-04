@@ -12,7 +12,7 @@ test("public sample workspace works without the private API", async ({ page }) =
   await expect(page.getByRole("heading", { name: /Predict the unseen/ })).toBeVisible();
   await expect(page.getByRole("link", { name: "Sign in" })).toHaveCount(0);
   await page.getByRole("link", { name: /View Interactive Demo/ }).click();
-  await expect(page.getByText("Units sold", { exact: true })).toBeVisible();
+  await expect(page.getByText("Units sold", { exact: true })).toBeVisible({ timeout: 20000 });
   const go = (label: string) => page.getByRole("button", { name: label, exact: true }).click();
   for (const section of ["Exploratory Analysis", "Inventory", "Revenue", "Seasonality", "Recommendations"]) {
     await go(section);

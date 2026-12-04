@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "../edition-link";
 
 export default function Terms() {
   return <main id="main" className="section">

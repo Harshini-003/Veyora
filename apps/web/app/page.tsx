@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "./edition-link";
 import { publicDemo } from "./edition";
 import { Constellation } from "./visuals";
 
